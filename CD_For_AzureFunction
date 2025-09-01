@@ -1,0 +1,40 @@
+Approach via publish profile :
+
+Download Secure file
+
+PowerShell Script
+$PublishProfilePath = "$(DownloadSecureFile.secureFilePath)"
+Write-Host "Publish Profile Path: $PublishProfilePath"  
+
+$ZipPath = "$(System.DefaultWorkingDirectory)\_Resignation_Report (18)\resignation-data-function/resignation-data-function.zip"
+
+# Print the paths to check them  
+Write-Host "Zip Path: $ZipPath"  
+
+
+Write-Host "Zip Path Exists: $(Test-Path $ZipPath)"
+Write-Host "Publish Profile Exists: $(Test-Path $PublishProfilePath)"
+
+
+# Load and parse the publish profile XML
+
+$publishProfileXml = [xml](Get-Content $PublishProfilePath)  
+
+# Select the correct publishProfile node
+$profile = $publishProfileXml.publishData.publishProfile | Where-Object { $_.publishMethod -eq "MSDeploy"}
+
+# Extract credentials
+$userName = $profile.userName
+$userPWD = $profile.userPWD
+
+  
+# Deploy Function App using Kudu API  
+$base64AuthInfo = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes(("{0}:{1}" -f $userName, $userPWD)))  
+$apiUrl = "https://$(FunctionAppName).scm.azurewebsites.net/api/zipdeploy"  
+
+# Print the username to verify it's being read correctly  
+Write-Host "Username from Publish Profile: $userName"  
+Write-Host "API URL: $apiUrl"  # Print the API URL to verify it's correct  
+
+Invoke-WebRequest -Uri $apiUrl -Headers @{Authorization=("Basic {0}" -f $base64AuthInfo)} `
+            -Method POST -InFile $ZipPath -ContentType "application/octet-stream"
